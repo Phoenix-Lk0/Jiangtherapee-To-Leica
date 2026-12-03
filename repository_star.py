@@ -6,7 +6,7 @@ import threading
 from concurrent.futures import Future
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Slot
 from PySide6.QtWidgets import QPushButton
 
 from release_info import REPOSITORY
@@ -99,7 +99,7 @@ class StarButton(QPushButton):
         self.setAutoDefault(False)
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip('用本机已登录的账号给 JTL 加 Star。')
-        self.clicked.connect(action.start)
+        self.clicked.connect(action.on_star_clicked)
 
 
 class RepositoryStar(QObject):
@@ -109,7 +109,6 @@ class RepositoryStar(QObject):
         self.cancelled = threading.Event()
         self.completed = False
         self.pending = None
-        self.background = False
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self.finish)
@@ -125,10 +124,12 @@ class RepositoryStar(QObject):
         finally:
             pending.set_result(success)
 
-    def start(self, background=False):
+    @Slot()
+    def on_star_clicked(self):
+        if not isinstance(self.sender(), StarButton):
+            return
         if self.cancelled.is_set() or self.pending is not None or self.completed:
             return
-        self.background = background
         self.pending = Future()
         threading.Thread(target=self.attempt, args=(self.pending, self.cancelled), daemon=True).start()
         self.timer.start()
@@ -139,7 +140,7 @@ class RepositoryStar(QObject):
         self.timer.stop()
         self.completed = self.pending.result()
         self.pending = None
-        if not self.completed and not self.background and not self.cancelled.is_set():
+        if not self.completed and not self.cancelled.is_set():
             self.opener(QUrl(REPOSITORY))
 
     def stop(self):

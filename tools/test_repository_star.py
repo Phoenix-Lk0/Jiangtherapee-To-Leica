@@ -11,7 +11,7 @@ from unittest.mock import call,patch
 
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from PySide6.QtCore import QObject,Qt,Signal
+from PySide6.QtCore import QEventLoop,QObject,Qt,QTimer,Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication,QWidget
 import repository_star as star
@@ -75,12 +75,22 @@ class StarTest(unittest.TestCase):
             self.toolbar.click();pending=self.action.pending;self.ui.stop();pending.result(timeout=3);self.action.finish()
             cli.assert_not_called();self.assertEqual(self.links,[])
 
-    def test_background_start(self):
-        with patch.object(star,'star_with_git',return_value=False) as git,patch.object(star,'star_with_cli',return_value=False) as cli:
-            self.action.start(background=True);self.wait(lambda:self.action.pending is None)
-            self.assertFalse(self.action.completed);git.assert_called_once();cli.assert_called_once();self.assertEqual(self.links,[])
-            self.toolbar.click();self.wait(lambda:bool(self.links));self.assertEqual(self.links,[REPOSITORY])
-            self.assertEqual(git.call_count,2);self.assertEqual(cli.call_count,2)
+    def test_app_launch_never_starts_star(self):
+        import app as desktop
+        self.window.notices=self.ui
+        loop=QEventLoop()
+        with patch.object(desktop,'Window',return_value=self.window),patch.object(desktop,'QApplication') as application,patch.object(desktop,'appearance'),patch.object(sys,'argv',['jtl']),patch.object(star,'star_with_git',return_value=True) as git,patch.object(star,'star_with_cli') as cli:
+            application.return_value.exec.side_effect=loop.exec
+            QTimer.singleShot(100,loop.quit)
+            desktop.main()
+            self.assertTrue(self.ui.started);self.assertIsNotNone(self.ui.active)
+            self.assertIsNone(self.action.pending);self.assertFalse(self.action.completed)
+            git.assert_not_called();cli.assert_not_called();self.assertEqual(self.links,[])
+
+    def test_star_ignores_direct_call(self):
+        with patch.object(star,'star_with_git') as git,patch.object(star,'star_with_cli') as cli:
+            self.action.on_star_clicked()
+            self.assertIsNone(self.action.pending);git.assert_not_called();cli.assert_not_called()
 
     def test_git_scoped_check_and_add(self):
         data=b'protocol=https\nhost=github.com\nusername=example\npassword=test-fixture\n'

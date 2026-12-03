@@ -377,7 +377,6 @@ def main():
     window=Window();window.show()
     if len(sys.argv)>1 and Path(sys.argv[1]).is_file():QTimer.singleShot(0,lambda:window.open_photo(sys.argv[1]))
     QTimer.singleShot(0,window.notices.start)
-    QTimer.singleShot(0,lambda:window.notices.stars.start(background=True))
     return app.exec()
 
 if __name__=='__main__':sys.exit(main())
