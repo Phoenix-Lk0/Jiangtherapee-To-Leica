@@ -13,6 +13,13 @@ import sensor
 
 
 class SceneHighlights(unittest.TestCase):
+    def test_linear_raw_bounds_preserve_channel_ratios_without_output_blend(self):
+        source = np.array([[[.2, .8, .6], [1.6, .8, .4], [4., 4., 4.]]], dtype='f')
+        bounded, peak = boundary.model_input(source, False, linear_raw=True)
+        np.testing.assert_array_equal(bounded, np.array([[[.2, .8, .6], [1., .5, .25], [1., 1., 1.]]], dtype='f'))
+        style = np.full_like(bounded, .85)
+        self.assertIs(boundary.finish(style, source, peak, None), style)
+
     def test_scene_range_hue_and_reference_white(self):
         ramp=np.linspace(0,8,8001,dtype='f')
         source=ramp[:,None,None]*np.array([1,.52,.07],'f')

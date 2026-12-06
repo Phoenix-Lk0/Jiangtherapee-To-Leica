@@ -5,3 +5,4 @@ onnxruntime==1.21.0; sys_platform != 'win32'
 onnxruntime-directml==1.21.0; sys_platform == 'win32'
 PySide6-Essentials==6.8.3
 tifffile==2025.5.10
+imagecodecs==2025.3.30

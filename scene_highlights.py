@@ -16,7 +16,14 @@ def shoulder(peak):
     return np.minimum(peak,.8)+.2*(excess/(.2+excess))
 
 
-def model_input(scene,bayer):
+def model_input(scene,bayer,*,linear_raw=False):
+    if linear_raw:
+        if scene.max() <= 1:
+            return scene, None
+        peak = peak_channel(scene)
+        np.maximum(peak, 1, out=peak)
+        # Keep chromaticity and do not blend the unbounded scene back after inference.
+        return scene / peak[..., None], None
     if scene.max()<=(.8 if bayer else 1):return scene,None
     peak=peak_channel(scene)
     top=shoulder(peak) if bayer else np.minimum(peak,1)

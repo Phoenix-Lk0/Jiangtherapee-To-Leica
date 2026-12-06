@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys
 
-from PyInstaller.utils.hooks import collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs, copy_metadata
 
 root = Path(SPECPATH).resolve().parent
 sys.path.insert(0, str(root))
@@ -12,8 +12,10 @@ inputs = ['app.ico', 'atlas.onnx', 'bayer.onnx', 'gallery.bin', 'Interface.ttf',
           'portrait.onnx', 'rt_highlights.dll', 'tile.onnx']
 data = [(str(assets / name), 'assets') for name in inputs]
 data += [(str(assets / 'vivid'), 'assets/vivid'), (str(root / 'notices'), 'notices')]
-analysis = Analysis([str(root / 'app.py')], pathex=[], binaries=collect_dynamic_libs('onnxruntime'),
-                    datas=data, hiddenimports=[], hookspath=[], hooksconfig={}, runtime_hooks=[],
+codec_data, codec_binaries, codec_imports = collect_all('imagecodecs')
+analysis = Analysis([str(root / 'app.py')], pathex=[], binaries=collect_dynamic_libs('onnxruntime')+codec_binaries,
+                    datas=data+codec_data+copy_metadata('imagecodecs'), hiddenimports=codec_imports,
+                    hookspath=[], hooksconfig={}, runtime_hooks=[],
                     excludes=['rawpy', 'onnx', 'onnxruntime.tools', 'onnxruntime.quantization',
                               'onnxruntime.transformers', 'sympy', 'pytest', 'tkinter', 'IPython'],
                     noarchive=False, optimize=0)

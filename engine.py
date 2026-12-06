@@ -13,6 +13,7 @@ import tifffile
 from PIL import Image, ImageCms, ImageOps
 import darkroom
 import flat_refinement
+import linear_dng
 import vivid_refinement
 from full_speed import FullSpeed
 import sensor
@@ -77,6 +78,13 @@ def cache_camera(image,cancelled):
 
 def pixels(path,quick,cancelled=lambda:False,progress=None,info=None,quick_edge=640,speed=None):
     kind=path.suffix.lower().lstrip('.')
+    if kind == 'dng':
+        decoded = linear_dng.read(path, quick_edge if quick else None, cancelled, progress)
+        if decoded is not None:
+            image, native_edge = decoded
+            if info is not None:
+                info.update(edge=native_edge, method='Linear RGB')
+            return image, True
     if kind in RAW:
         with raw_core.Reader(path) as raw:
             def retain(image,matrix):
@@ -150,7 +158,7 @@ def load(path,cancelled=lambda:False):
     left,top=(tw-sw)//2,(th-sh)//2
     image=cv2.copyMakeBorder(small,top,th-sh-top,left,tw-sw-left,cv2.BORDER_REPLICATE)
     if signature(path)!=stamp:raise ValueError('照片在读取时已改变，请重新打开。')
-    master=arr if info.get('method')=='BayerNet' else None
+    master=arr if info.get('method') in ('BayerNet','Linear RGB') else None
     cells=info.get('clipping');proxy_clipping=scene_hl.preview_evidence(cells,(sw,sh))
     return Photo(path,stamp,image,(slice(top,top+sh),slice(left,left+sw)),texture.source_iso(path),info.get('edge',max(height,width))/max(sw,sh),info.get('method','RGB'),camera=info.get('camera'),preview_master=master,clipping=cells,proxy_clipping=proxy_clipping)
 
@@ -215,7 +223,7 @@ class Engine:
         if rgb is None:rgb=prepare(photo.proxy,grade)
         key='landscape' if photo.proxy.shape[1]==512 else 'portrait'
         names=['graded_rgb','fine','prior','grid1','grid2'];extra=SIGNALS if inspect else []
-        bounded,peak=scene_hl.model_input(rgb,photo.method=='BayerNet')
+        bounded,peak=scene_hl.model_input(rgb,photo.method=='BayerNet',linear_raw=photo.method=='Linear RGB')
         out,fine,prior,grid1,grid2,*fields=self.session(key).run(names+extra,{'linear_rgb':nchw(bounded)},options)
         source=rgb[photo.crop]
         clean=scene_hl.finish(hwc(out)[photo.crop],source,None if peak is None else peak[photo.crop],photo.proxy_clipping)
@@ -264,7 +272,7 @@ class Engine:
                 xx=np.arange(first,last,dtype=np.int32);yy=np.arange(upper,lower,dtype=np.int32)
                 sample=image[upper:lower,first:last] if 0<=first and last<=width and 0<=upper and lower<=height else image[yy.clip(0,height-1)[:,None],xx.clip(0,width-1)[None,:]]
                 source=prepare(linear(sample,already),grade,speed)
-                bounded,peak=scene_hl.model_input(source,photo.method=='BayerNet')
+                bounded,peak=scene_hl.model_input(source,photo.method=='BayerNet',linear_raw=photo.method=='Linear RGB')
                 px=(xs.start+(xx.astype('f')+.5)*sx)/pw;py=(ys.start+(yy.astype('f')+.5)*sy)/ph
                 pos=np.empty((1,len(yy),len(xx),2),dtype='f');pos[0,:,:,0]=2*(px-.5*sx/pw)-1;pos[0,:,:,1]=(2*(py-.5*sy/ph)-1)[:,None]
                 inputs=dict(source=nchw(bounded),grid1=grid1,grid2=grid2,position=pos);result=None
