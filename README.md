@@ -6,6 +6,9 @@ by 姜尧耕 · [y-g-jiang.github.io](https://y-g-jiang.github.io) · [支持作
 
 太长不看版 训练方式：我先找了徕卡官方gallery的一大批图，然后做高敏感的杂乱的语义分割打乱每个物体上的光影和颜色，如此随机退化，最后往原图做恢复训练。打乱方式用小米官方网络的少量对作微调来加强退化精度。这样网络的语义层就会学习到徕卡修图师所偏好的精简的语义和relighting或者色彩倾向。
 
+<img width="2051" height="777" alt="efdac1181976c39ee3cfb62dae580b29" src="https://github.com/user-attachments/assets/eb8d0881-4f5c-4cac-a9b3-fd833b40e9b8" />
+
+
 <img width="1163" height="757" alt="image" src="https://github.com/user-attachments/assets/ff73c296-26a1-483b-8b7e-d6b1a6a9fea4" />
 
 <img width="2318" height="1460" alt="image" src="https://github.com/user-attachments/assets/82b5018d-b0e3-4a9e-a5db-771523c90e7d" />
